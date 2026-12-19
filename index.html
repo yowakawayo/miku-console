@@ -125,6 +125,7 @@
             border-radius: 14px;
             border: 1px solid rgba(255,255,255,0.08);
             user-select: none;
+            touch-action: none; 
         }
 
         .key {
@@ -321,15 +322,53 @@
         });
 
         // 建立 8 顆白鍵
-        const piano = document.getElementById("piano");
-        NOTES.forEach(n => {
-        const key = document.createElement("button");
-        key.className = "key";
-        key.dataset.num = n.num;
-        key.innerHTML = `<div class="num">${n.num}</div><div class="note">${n.note}</div>`;
-        key.addEventListener("pointerdown", () => playNote(n.idx));
-        piano.appendChild(key);
-        });
+    const piano = document.getElementById("piano");
+    NOTES.forEach(n => {
+      const key = document.createElement("button");
+      key.className = "key";
+      key.dataset.num = n.num;
+      key.dataset.idx = n.idx;
+      key.innerHTML = `<div class="num">${n.num}</div><div class="note">${n.note}</div>`;
+      piano.appendChild(key);
+    });
+
+    // 支援多點觸控（同時按和弦）＋ 多指滑奏
+    const activePointers = new Map();
+
+    function handlePointer(e) {
+      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest(".key");
+      const prevIdx = activePointers.get(e.pointerId);
+
+      if (!el) {
+        activePointers.set(e.pointerId, null);
+        return;
+      }
+
+      const idx = el.dataset.idx;
+      if (idx !== prevIdx) {
+        activePointers.set(e.pointerId, idx);
+        playNote(idx);
+        el.classList.add("pressed");
+        setTimeout(() => el.classList.remove("pressed"), 150);
+      }
+    }
+
+    piano.addEventListener("pointerdown", (e) => {
+      activePointers.set(e.pointerId, null);
+      handlePointer(e);
+    });
+
+    piano.addEventListener("pointermove", (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      handlePointer(e);
+    });
+
+    function clearPointer(e) {
+      activePointers.delete(e.pointerId);
+    }
+
+    window.addEventListener("pointerup", clearPointer);
+    window.addEventListener("pointercancel", clearPointer);
 
         // 支援電腦鍵盤 1~8 直接彈奏
         window.addEventListener("keydown", (e) => {
