@@ -245,8 +245,7 @@
     </div>
 
     <script>
-        // 若你的檔名前綴不同，改這裡的 prefix 即可
-        const VOICES = [
+    const VOICES = [
       { id: "ori", name: "Original", desc: "清亮標準", color: "#39C5BB", prefix: "audio/ORIGINAL." },
       { id: "sol", name: "Solid",    desc: "搖滾厚實", color: "#FF6B6B", prefix: "audio/SOLID." },
       { id: "swe", name: "Sweet",    desc: "甜美氣聲", color: "#F78FB3", prefix: "audio/SWEET." },
@@ -265,6 +264,9 @@
       { num: "8", note: "C5", idx: "09" }
     ];
 
+    const CUT_START_MS = 600;
+    const FADE_MS = 150;
+
     let currentVoice = VOICES[0];
     const cache = {};
 
@@ -278,10 +280,6 @@
         }
       });
     }
-
-    // 調整這兩個數字即可控制收尾位置（單位：毫秒）
-    const CUT_START_MS = 600; // 播放 0.6 秒後開始淡出（怪聲還沒出現前）
-    const FADE_MS = 150;      // 用 0.15 秒平滑淡出，避免截斷爆音
 
     function playNote(idx) {
       const src = `${currentVoice.prefix}${idx}.${idx}Label.mp3`;
@@ -305,34 +303,37 @@
       }, CUT_START_MS);
     }
 
-        // 建立聲庫切換鈕
-        const voiceBar = document.getElementById("voiceBar");
-        VOICES.forEach((v, i) => {
-        const btn = document.createElement("button");
-        btn.className = "voice-btn" + (i === 0 ? " active" : "");
-        btn.innerHTML = `${v.name}<small>${v.desc}</small>`;
-        btn.addEventListener("click", () => {
+    // 建立聲庫切換鈕
+    const voiceBar = document.getElementById("voiceBar");
+    VOICES.forEach((v, i) => {
+      const btn = document.createElement("button");
+      btn.className = "voice-btn" + (i === 0 ? " active" : "");
+      btn.innerHTML = `${v.name}<small>${v.desc}</small>`;
+      btn.addEventListener("click", () => {
         currentVoice = v;
         document.documentElement.style.setProperty("--accent", v.color);
         document.querySelectorAll(".voice-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         preloadVoice(v);
-        });
-        voiceBar.appendChild(btn);
-        });
+      });
+      voiceBar.appendChild(btn);
+    });
 
-        // 建立 8 顆白鍵
+    // 建立 8 顆白鍵並強制鎖定觸控滑動
     const piano = document.getElementById("piano");
+    piano.style.touchAction = "none";
+
     NOTES.forEach(n => {
       const key = document.createElement("button");
       key.className = "key";
+      key.style.touchAction = "none";
       key.dataset.num = n.num;
       key.dataset.idx = n.idx;
       key.innerHTML = `<div class="num">${n.num}</div><div class="note">${n.note}</div>`;
       piano.appendChild(key);
     });
 
-    // 支援多點觸控（同時按和弦）＋ 多指滑奏
+    // 多點觸控（同時按和弦）＋ 多指滑奏
     const activePointers = new Map();
 
     function handlePointer(e) {
@@ -354,12 +355,14 @@
     }
 
     piano.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
       activePointers.set(e.pointerId, null);
       handlePointer(e);
     });
 
     piano.addEventListener("pointermove", (e) => {
       if (!activePointers.has(e.pointerId)) return;
+      e.preventDefault();
       handlePointer(e);
     });
 
@@ -370,20 +373,20 @@
     window.addEventListener("pointerup", clearPointer);
     window.addEventListener("pointercancel", clearPointer);
 
-        // 支援電腦鍵盤 1~8 直接彈奏
-        window.addEventListener("keydown", (e) => {
-        if (e.repeat) return;
-        const n = NOTES.find(x => x.num === e.key);
-        if (!n) return;
-        playNote(n.idx);
-        const el = document.querySelector(`.key[data-num="${n.num}"]`);
-        if (el) {
+    // 電腦鍵盤 1~8 彈奏
+    window.addEventListener("keydown", (e) => {
+      if (e.repeat) return;
+      const n = NOTES.find(x => x.num === e.key);
+      if (!n) return;
+      playNote(n.idx);
+      const el = document.querySelector(`.key[data-num="${n.num}"]`);
+      if (el) {
         el.classList.add("pressed");
         setTimeout(() => el.classList.remove("pressed"), 120);
-        }
-        });
+      }
+    });
 
-        preloadVoice(currentVoice);
-    </script>
+    preloadVoice(currentVoice);
+  </script>
 </body>
 </html>
